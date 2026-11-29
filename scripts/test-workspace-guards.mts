@@ -27,8 +27,8 @@ function testCoerceNumericTitle() {
     recurrence: 'none',
     starred: false,
   };
-  assert.equal(coerceWorkspaceCardTitle(card), 'کار نمونه');
-  assert.equal(normalizeWorkspaceCard(card).title, 'کار نمونه');
+  assert.equal(coerceWorkspaceCardTitle(card), '2');
+  assert.equal(normalizeWorkspaceCard(card).title, '2');
 }
 
 function testNormalizeColumnMissingCardIds() {
@@ -71,7 +71,7 @@ function testCoerceNumericTitleNoRecovery() {
     recurrence: 'none',
     starred: false,
   };
-  assert.equal(coerceWorkspaceCardTitle(card), 'وظیفه بدون عنوان');
+  assert.equal(coerceWorkspaceCardTitle(card), '3');
 }
 
 function testCalendarFieldsPreserved() {

@@ -45,7 +45,21 @@ export function mergeMeizitoAttachmentsWithRefs(
     usedKeys.add(ref.fileKey!);
   }
 
-  return merged;
+  return pruneOrphanMeizitoAttachments(merged);
+}
+
+/** ردیف‌های JSON بدون fileKey را حذف می‌کند اگر همان نام با ref واقعی وجود دارد. */
+export function pruneOrphanMeizitoAttachments(attachments: MeizitoAttachment[]): MeizitoAttachment[] {
+  const resolvedNames = new Set(
+    attachments
+      .filter((a) => a.fileRef?.fileKey?.trim())
+      .map((a) => a.name.trim().toLowerCase())
+  );
+  return attachments.filter((a) => {
+    if (a.fileRef?.fileKey?.trim()) return true;
+    if (resolvedNames.has(a.name.trim().toLowerCase())) return false;
+    return true;
+  });
 }
 
 function refFromAttachment(row: {

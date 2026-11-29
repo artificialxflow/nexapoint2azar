@@ -144,14 +144,27 @@ export async function POST(req: NextRequest) {
     });
 
     if (businessId && entityId && isEntityAttachmentHost(entityType)) {
-      await prisma.entityAttachment.create({
-        data: {
+      const agg = await prisma.entityAttachment.aggregate({
+        where: { businessId, entityType, entityId },
+        _max: { sortOrder: true },
+      });
+      const sortOrder = (agg._max.sortOrder ?? -1) + 1;
+      await prisma.entityAttachment.upsert({
+        where: {
+          entityType_entityId_attachmentId: {
+            entityType,
+            entityId,
+            attachmentId: row.id,
+          },
+        },
+        create: {
           businessId,
           entityType,
           entityId,
           attachmentId: row.id,
-          sortOrder: 0,
+          sortOrder,
         },
+        update: { sortOrder },
       });
     }
 

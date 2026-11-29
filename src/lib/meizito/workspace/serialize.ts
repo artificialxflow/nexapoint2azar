@@ -148,7 +148,6 @@ export function normalizeWorkspaceBoard(board: MeizitoBoard): MeizitoBoard {
   };
 }
 
-/** عنوان‌های عددی کوتاه (خرابی داده) را در صورت امکان از توضیح/چک‌لیست بازیابی می‌کند. */
 export function coerceWorkspaceCardTitle(card: MeizitoCard): string {
   const raw = card.title;
   const title =
@@ -157,12 +156,6 @@ export function coerceWorkspaceCardTitle(card: MeizitoCard): string {
       : raw != null && raw !== ''
         ? String(raw).trim()
         : '';
-  if (title && !/^\d{1,3}$/.test(title)) return title;
-  const fromDesc = (card.description ?? '').trim().split(/\r?\n/)[0]?.trim() ?? '';
-  if (fromDesc.length >= 2) return fromDesc.slice(0, 200);
-  const fromChecklist = card.checklist?.find((item) => String(item.title ?? '').trim().length >= 2);
-  if (fromChecklist?.title) return String(fromChecklist.title).trim().slice(0, 200);
-  if (title && /^\d{1,3}$/.test(title)) return 'وظیفه بدون عنوان';
   return title || 'وظیفه بدون عنوان';
 }
 

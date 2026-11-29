@@ -397,6 +397,8 @@ export interface MeizitoContextValue {
   dataSources: MeizitoDataSources;
   /** sliceهای لودشده از API/mock — برای gate اسکلتون میز کار */
   meizitoHydration: MeizitoHydrationState;
+  /** همگام‌سازی workspace با سرور (refetch پس از ذخیره) */
+  workspaceSyncing: boolean;
   ensureMeizitoModuleLoaded: (module: MeizitoLazyModule) => void;
   useMockUserSwitcher: boolean;
   isCurrentUserManager: boolean;
@@ -674,6 +676,10 @@ export function MeizitoProvider({
   const workspaceQuery = useWorkspaceSnapshotQuery(
     activeBusinessId,
     dataSources.workspace === 'api' && workspaceSnapshotEnabled
+  );
+
+  const workspaceSyncing = Boolean(
+    workspaceQuery.isFetching && workspaceQuery.data && dataSources.workspace === 'api'
   );
 
   useEffect(() => {
@@ -1110,10 +1116,18 @@ export function MeizitoProvider({
         setCards((prev) =>
           prev.map((c) => (c.id === id ? normalizeWorkspaceCard({ ...c, ...patch }) : c))
         );
+        const attachmentOnlyPatch =
+          patch.attachments !== undefined && Object.keys(patch).length === 1;
         void (async () => {
           try {
             await apiUpdateCard(activeBusinessId, id, patch);
-            await refreshWorkspace();
+            if (attachmentOnlyPatch) {
+              void queryClient.invalidateQueries({
+                queryKey: meizitoWorkspaceQueryKey(activeBusinessId),
+              });
+            } else {
+              await refreshWorkspace();
+            }
           } catch {
             await refreshWorkspace();
           }
@@ -1124,7 +1138,7 @@ export function MeizitoProvider({
         prev.map((c) => (c.id === id ? normalizeWorkspaceCard({ ...c, ...patch }) : c))
       );
     },
-    [useWorkspaceApi, activeBusinessId, refreshWorkspace]
+    [useWorkspaceApi, activeBusinessId, queryClient, refreshWorkspace]
   );
 
   const copyCardForAssignees = useCallback(
@@ -2523,6 +2537,7 @@ export function MeizitoProvider({
       activeBusinessId,
       dataSources,
       meizitoHydration,
+      workspaceSyncing,
       ensureMeizitoModuleLoaded,
       useMockUserSwitcher,
       isCurrentUserManager,
@@ -2637,6 +2652,7 @@ export function MeizitoProvider({
       activeBusinessId,
       dataSources,
       meizitoHydration,
+      workspaceSyncing,
       ensureMeizitoModuleLoaded,
       useMockUserSwitcher,
       isCurrentUserManager,
@@ -2694,6 +2710,7 @@ export function MeizitoProvider({
       chatSendError,
       clearChatSendError,
       chatSendingThreadId,
+      workspaceSyncing,
     ]
   );
 

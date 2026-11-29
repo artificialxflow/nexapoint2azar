@@ -15,12 +15,16 @@ import {
   ChevronUp,
   ChevronDown,
   ArrowRightLeft,
+  Loader2,
 } from 'lucide-react';
 import BusinessMemberPicker from '@/src/components/BusinessMemberPicker';
 import EntityAvatar from '@/src/components/media/EntityAvatar';
 import { FRONTEND_ONLY } from '@/src/lib/frontend-config';
 import { parseApiJson } from '@/src/lib/http/parse-api-response';
-import { mergeMeizitoAttachmentsWithRefs } from '@/src/lib/attachments/entity-attachment-service';
+import {
+  mergeMeizitoAttachmentsWithRefs,
+  pruneOrphanMeizitoAttachments,
+} from '@/src/lib/attachments/entity-attachment-service';
 import type { AttachmentRef } from '@/src/types/attachment';
 import { isPickableBusinessCalendar } from '@/src/types/meizito';
 import { AttachmentPickerModal } from '@/src/components/attachments/AttachmentPickerModal';
@@ -311,6 +315,7 @@ export default function BoardsPanel() {
     listTeamDirectory,
     searchCards,
     activeBusinessId,
+    workspaceSyncing,
   } = useMeizito();
 
   const [newTaskOpen, setNewTaskOpen] = useState(false);
@@ -347,6 +352,7 @@ export default function BoardsPanel() {
   const [newBoardSaving, setNewBoardSaving] = useState(false);
   const [newColumnOpen, setNewColumnOpen] = useState(false);
   const [newColumnTitle, setNewColumnTitle] = useState('');
+  const [detailAttachmentUploading, setDetailAttachmentUploading] = useState(false);
   const [checklistDraft, setChecklistDraft] = useState('');
   const [checklistAdding, setChecklistAdding] = useState(false);
   const [boardNameDraft, setBoardNameDraft] = useState('');
@@ -410,7 +416,9 @@ export default function BoardsPanel() {
         if (cancelled || !entityRefs.length) return;
         setDetail((prev) => {
           if (!prev || prev.id !== cardId) return prev;
-          const next = mergeMeizitoAttachmentsWithRefs(prev.attachments, entityRefs);
+          const next = pruneOrphanMeizitoAttachments(
+            mergeMeizitoAttachmentsWithRefs(prev.attachments, entityRefs)
+          );
           if (JSON.stringify(next) === JSON.stringify(prev.attachments)) return prev;
           updateCard(cardId, { attachments: next });
           return { ...prev, attachments: next };
@@ -693,14 +701,17 @@ export default function BoardsPanel() {
         return;
       }
       const sizeKb = match.size ? Math.max(1, Math.round(match.size / 1024)) : 0;
-      const next = detail.attachments.map((a) =>
-        a.id === att.id
-          ? {
-              ...a,
-              fileRef: match,
-              size: sizeKb ? `${sizeKb} KB` : a.size,
-            }
-          : a
+      const merged = mergeMeizitoAttachmentsWithRefs(detail.attachments, [match]);
+      const next = pruneOrphanMeizitoAttachments(
+        merged.map((a) =>
+          a.id === att.id || a.name === att.name
+            ? {
+                ...a,
+                fileRef: match,
+                size: sizeKb ? `${sizeKb} KB` : a.size,
+              }
+            : a
+        )
       );
       setDetail({ ...detail, attachments: next });
       updateCard(detail.id, { attachments: next });
@@ -719,9 +730,10 @@ export default function BoardsPanel() {
       size: sizeKb ? `${sizeKb} KB` : '—',
       fileRef: ref,
     };
-    const nextAttachments = [...detail.attachments, nextAtt];
+    const nextAttachments = pruneOrphanMeizitoAttachments([...detail.attachments, nextAtt]);
     setDetail({ ...detail, attachments: nextAttachments });
     updateCard(detail.id, { attachments: nextAttachments });
+    void openLocalAttachment(ref);
   };
 
   const handleDeleteCard = (cardId: string, closeDetail?: boolean) => {
@@ -910,6 +922,18 @@ export default function BoardsPanel() {
       )}
 
       <div className="relative z-0 isolate min-w-0 -mx-2 px-2 flex flex-nowrap gap-4 meizito-kanban-scroll pb-3 min-h-[320px] sm:min-h-[420px] overflow-x-auto">
+        {(workspaceSyncing || detailAttachmentUploading) && (
+          <div
+            className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-2xl bg-white/55 backdrop-blur-[1px]"
+            aria-live="polite"
+            aria-busy="true"
+          >
+            <span className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-gray-700 shadow-md border border-gray-100">
+              <Loader2 size={16} className="animate-spin text-nexa-accent" />
+              در حال همگام‌سازی…
+            </span>
+          </div>
+        )}
         {boardCols.map((col) => {
           const colCardIds = col.cardIds ?? [];
           const hiddenOnMobile = mobileKanbanCol && col.id !== mobileKanbanCol;
@@ -1891,17 +1915,25 @@ export default function BoardsPanel() {
                         e.target.value = '';
                         if (!f || !detail || !activeBusinessId) return;
                         void (async () => {
-                          const scope = attachmentScopeForMeizitoCard(
-                            activeBusinessId,
-                            detail.boardId,
-                            detail.id
-                          );
-                          const ref = await uploadAttachment(f, scope, {
-                            businessId: activeBusinessId,
-                            entityType: 'workspace_card',
-                            entityId: detail.id,
-                          });
-                          addFileAttachment(ref);
+                          setDetailAttachmentUploading(true);
+                          try {
+                            const scope = attachmentScopeForMeizitoCard(
+                              activeBusinessId,
+                              detail.boardId,
+                              detail.id
+                            );
+                            const ref = await uploadAttachment(f, scope, {
+                              businessId: activeBusinessId,
+                              entityType: 'workspace_card',
+                              entityId: detail.id,
+                            });
+                            addFileAttachment(ref);
+                          } catch (err) {
+                            const msg = err instanceof Error ? err.message : 'بارگذاری فایل ناموفق بود.';
+                            window.alert(msg);
+                          } finally {
+                            setDetailAttachmentUploading(false);
+                          }
                         })();
                       }}
                     />
