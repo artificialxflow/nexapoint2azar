@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Calendar,
@@ -27,6 +27,20 @@ import {
 } from '@/src/lib/meizito/project-phases';
 import type { AttachmentRef } from '@/src/types/attachment';
 import type { MeizitoCard, MeizitoProject } from '@/src/types/meizito';
+import { apiCreateChatThread } from '@/src/lib/meizito/chat/client';
+import { computeBoardStats } from '@/src/lib/meizito/project-stats';
+import MeizitoChatEmbed from '../components/MeizitoChatEmbed';
+import ProjectStatsAside from '../components/ProjectStatsAside';
+import ProjectCalendarMini from '../components/ProjectCalendarMini';
+
+type ProjectWorkspaceTab = 'group' | 'tasks' | 'board' | 'calendar';
+
+const PROJECT_TAB_LABELS: Record<ProjectWorkspaceTab, string> = {
+  group: 'گروه پروژه',
+  tasks: 'وظایف پروژه',
+  board: 'بورد پروژه',
+  calendar: 'تقویم پروژه',
+};
 
 type Props = {
   project: MeizitoProject;
@@ -46,6 +60,12 @@ export default function ProjectDetailPanel({ project, memberNames, onBack }: Pro
     addCard,
     moveCard,
     setActiveBoardId,
+    addThread,
+    setActiveThreadId,
+    ensureMeizitoModuleLoaded,
+    dataSources,
+    refreshChat,
+    currentUserName,
   } = useMeizito();
   const phases = useMemo(() => getProjectPhases(project.phases), [project.phases]);
   const meta = useMemo(() => getProjectMeta(project.phases), [project.phases]);
@@ -82,11 +102,86 @@ export default function ProjectDetailPanel({ project, memberNames, onBack }: Pro
     return map;
   }, [visibleColumns, cards]);
 
+  const [workspaceTab, setWorkspaceTab] = useState<ProjectWorkspaceTab>('group');
   const [listDraft, setListDraft] = useState('');
   const [phaseTitleDraft, setPhaseTitleDraft] = useState('');
   const [meetingDraft, setMeetingDraft] = useState(meta.meetingUrl ?? '');
   const [filePickerOpen, setFilePickerOpen] = useState(false);
   const [newCardTitle, setNewCardTitle] = useState<Record<string, string>>({});
+  const chatBootRef = useRef(false);
+
+  const boardStats = useMemo(
+    () => computeBoardStats(project.boardId, cards, columns, currentUserName),
+    [project.boardId, cards, columns, currentUserName]
+  );
+
+  const chatThreadId = meta.chatThreadId;
+
+  const allBoardCards = useMemo(() => {
+    if (!project.boardId) return [];
+    return columns
+      .filter((c) => c.boardId === project.boardId)
+      .sort((a, b) => a.order - b.order)
+      .flatMap((col) => {
+        const ids = col.cardIds ?? [];
+        return ids
+          .map((id) => cards.find((c) => c.id === id))
+          .filter((c): c is MeizitoCard => Boolean(c))
+          .map((c) => ({ card: c, columnTitle: col.title }));
+      });
+  }, [columns, cards, project.boardId]);
+
+  useEffect(() => {
+    if (workspaceTab === 'group') void ensureMeizitoModuleLoaded('chat');
+  }, [workspaceTab, ensureMeizitoModuleLoaded]);
+
+  useEffect(() => {
+    const m = getProjectMeta(project.phases);
+    if (m.chatThreadId) {
+      setActiveThreadId(m.chatThreadId);
+      return;
+    }
+    if (chatBootRef.current) return;
+    chatBootRef.current = true;
+    const title = `گروه پروژه: ${project.name}`;
+    void (async () => {
+      try {
+        if (dataSources.chat === 'api' && activeBusinessId) {
+          const { thread } = await apiCreateChatThread(
+            activeBusinessId,
+            title,
+            'group',
+            memberNames
+          );
+          updateProject(project.id, {
+            phases: withProjectMeta(project.phases, { chatThreadId: thread.id }),
+          });
+          await refreshChat();
+          setActiveThreadId(thread.id);
+        } else {
+          const id = addThread(title, 'group', memberNames);
+          if (id) {
+            updateProject(project.id, {
+              phases: withProjectMeta(project.phases, { chatThreadId: id }),
+            });
+          }
+        }
+      } finally {
+        chatBootRef.current = false;
+      }
+    })();
+  }, [
+    project.id,
+    project.name,
+    project.phases,
+    memberNames,
+    activeBusinessId,
+    dataSources.chat,
+    addThread,
+    updateProject,
+    refreshChat,
+    setActiveThreadId,
+  ]);
 
   const persistPhases = (rows: ReturnType<typeof ensurePhaseStructure>) => {
     updateProject(project.id, { phases: rows });
@@ -184,144 +279,215 @@ export default function ProjectDetailPanel({ project, memberNames, onBack }: Pro
         )}
       </div>
 
-      <section className="space-y-2">
-        <p className="text-xs font-bold text-gray-600">
-          مرحله / فاز پروژه — <span className="text-gray-500 font-normal">مقصد: {project.name}</span>
-        </p>
-        <div className="flex flex-wrap gap-1">
-          {phases.map((ph) => (
-            <span key={ph.id} className="inline-flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={() => setActivePhase(ph.id)}
-                className={`text-[10px] font-bold px-3 py-1.5 rounded-xl border ${
-                  ph.id === activePhaseId
-                    ? 'bg-nexa-accent text-white border-nexa-accent'
-                    : 'bg-white border-nexa-border'
-                }`}
-              >
-                {ph.title}
-              </button>
-              <button
-                type="button"
-                title="حذف فاز"
-                onClick={() => removePhase(ph.id)}
-                className="text-[10px] text-rose-600 px-1 hover:bg-rose-50 rounded"
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <input
-            value={phaseTitleDraft}
-            onChange={(e) => setPhaseTitleDraft(e.target.value)}
-            placeholder={`فاز جدید برای «${project.name}»`}
-            className="flex-1 bg-gray-50 rounded-xl px-3 py-2 text-xs"
-          />
-          <button type="button" onClick={addPhase} className="text-xs font-bold text-nexa-accent px-3">
-            + فاز
-          </button>
-        </div>
-      </section>
-
-      <div className="grid lg:grid-cols-2 gap-4">
-        <section className="nexa-card p-4 space-y-2">
-          <p className="text-xs font-bold text-gray-700 flex items-center gap-1">
-            <Video size={14} />
-            جلسه آنلاین (MVP)
-          </p>
-          <input
-            value={meetingDraft}
-            onChange={(e) => setMeetingDraft(e.target.value)}
-            placeholder="لینک جلسه (Zoom, Meet, …)"
-            className="w-full bg-gray-50 rounded-xl px-3 py-2 text-xs"
-          />
-          <div className="flex gap-2 flex-wrap">
-            <button type="button" onClick={saveMeetingUrl} className="text-[10px] font-bold text-nexa-accent">
-              ذخیره لینک
-            </button>
-            {meta.meetingUrl && (
-              <a
-                href={meta.meetingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[10px] font-bold text-gray-600 flex items-center gap-1"
-              >
-                ورود به جلسه
-                <ExternalLink size={10} />
-              </a>
-            )}
-          </div>
-          <p className="text-[9px] text-gray-400">یکپارچگی گفتگوی گروهی پروژه در فاز بعدی.</p>
-        </section>
-
-        <section className="nexa-card p-4 space-y-2">
-          <p className="text-xs font-bold text-gray-700 flex items-center gap-1">
-            <Paperclip size={14} />
-            فایل‌های پروژه
-          </p>
+      <div className="flex flex-wrap gap-1 p-1 bg-gray-100 rounded-2xl w-fit">
+        {(Object.keys(PROJECT_TAB_LABELS) as ProjectWorkspaceTab[]).map((tab) => (
           <button
+            key={tab}
             type="button"
-            onClick={() => setFilePickerOpen(true)}
-            className="text-[10px] font-bold text-nexa-accent flex items-center gap-1"
+            data-testid={`project-tab-${tab}`}
+            onClick={() => setWorkspaceTab(tab)}
+            className={`px-4 py-2 rounded-xl text-xs font-bold ${
+              workspaceTab === tab ? 'bg-white text-nexa-accent shadow-sm' : 'text-gray-500'
+            }`}
           >
-            <Plus size={12} />
-            پیوست
+            {PROJECT_TAB_LABELS[tab]}
           </button>
-          <ul className="space-y-1 max-h-32 overflow-y-auto">
-            {(meta.files ?? []).length === 0 && (
-              <li className="text-[10px] text-gray-400">فایلی نیست.</li>
-            )}
-            {(meta.files ?? []).map((f, i) => (
-              <li key={`${f.name}-${i}`} className="text-[10px]">
-                {f.fileRef ? (
-                  <button
-                    type="button"
-                    className="text-nexa-accent font-bold hover:underline"
-                    onClick={() => openLocalAttachment(f.fileRef!)}
-                  >
-                    {f.name}
-                  </button>
-                ) : (
-                  f.name
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+        ))}
       </div>
 
-      {project.boardId && activePhase && (
-        <section className="space-y-2">
-          <div className="flex flex-wrap gap-2 items-center">
-            <p className="text-xs font-bold text-gray-600">لیست‌های فاز «{activePhase.title}»</p>
-            <input
-              value={listDraft}
-              onChange={(e) => setListDraft(e.target.value)}
-              placeholder="لیست جدید (ستون میز)"
-              className="bg-gray-50 rounded-xl px-3 py-1.5 text-xs min-w-[10rem]"
-            />
-            <button type="button" onClick={() => void addListToPhase()} className="text-[10px] font-bold text-nexa-accent">
-              + لیست
-            </button>
-          </div>
-        </section>
-      )}
+      <div className="grid lg:grid-cols-3 gap-4 items-start">
+        <div className="lg:col-span-2 space-y-4 min-w-0">
+          {workspaceTab === 'group' && (
+            <div className="nexa-card p-3" data-testid="project-tab-group">
+              {chatThreadId ? (
+                <MeizitoChatEmbed
+                  variant="compact"
+                  singleThreadMode
+                  threadIdLock={chatThreadId}
+                />
+              ) : (
+                <p className="text-sm text-gray-400 py-8 text-center">در حال آماده‌سازی گروه گفتگو…</p>
+              )}
+            </div>
+          )}
 
-      {project.boardId ? (
-        <ProjectKanban
-          columns={visibleColumns}
-          cardsByColumn={cardsByColumn}
-          newCardTitle={newCardTitle}
-          setNewCardTitle={setNewCardTitle}
-          onAddCard={submitCard}
-          onMoveCard={(cardId, columnId) => moveCard(cardId, columnId, 0)}
+          {workspaceTab === 'tasks' && (
+            <div className="nexa-card p-4 space-y-3" data-testid="project-tab-tasks">
+              {!project.boardId && (
+                <p className="text-sm text-gray-400 text-center py-6">
+                  برای وظایف پروژه، یک میز کار به پروژه وصل کنید.
+                </p>
+              )}
+              {project.boardId && allBoardCards.length === 0 && (
+                <p className="text-sm text-gray-400 text-center py-6">وظیفه‌ای ثبت نشده است.</p>
+              )}
+              {allBoardCards.length > 0 && (
+                <ul className="divide-y divide-gray-100">
+                  {allBoardCards.map(({ card, columnTitle }) => (
+                    <li key={card.id} className="py-3 flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-gray-900">{card.title}</p>
+                        {card.description && (
+                          <p className="text-[10px] text-gray-500 mt-0.5 line-clamp-2">{card.description}</p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1 justify-end">
+                        <span className="text-[9px] font-bold bg-blue-50 text-blue-800 px-2 py-0.5 rounded-full">
+                          {columnTitle}
+                        </span>
+                        {card.assignee && (
+                          <span className="text-[9px] text-gray-500">{card.assignee}</span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {workspaceTab === 'board' && (
+            <div className="space-y-4" data-testid="project-tab-board">
+              <section className="space-y-2">
+                <p className="text-xs font-bold text-gray-600">فازهای پروژه</p>
+                <div className="flex flex-wrap gap-1">
+                  {phases.map((ph) => (
+                    <span key={ph.id} className="inline-flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setActivePhase(ph.id)}
+                        className={`text-[10px] font-bold px-3 py-1.5 rounded-xl border ${
+                          ph.id === activePhaseId
+                            ? 'bg-nexa-accent text-white border-nexa-accent'
+                            : 'bg-white border-nexa-border'
+                        }`}
+                      >
+                        {ph.title}
+                      </button>
+                      <button
+                        type="button"
+                        title="حذف فاز"
+                        onClick={() => removePhase(ph.id)}
+                        className="text-[10px] text-rose-600 px-1 hover:bg-rose-50 rounded"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    value={phaseTitleDraft}
+                    onChange={(e) => setPhaseTitleDraft(e.target.value)}
+                    placeholder={`فاز جدید برای «${project.name}»`}
+                    className="flex-1 bg-gray-50 rounded-xl px-3 py-2 text-xs"
+                  />
+                  <button type="button" onClick={addPhase} className="text-xs font-bold text-nexa-accent px-3">
+                    + فاز
+                  </button>
+                </div>
+              </section>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <section className="nexa-card p-4 space-y-2">
+                  <p className="text-xs font-bold text-gray-700 flex items-center gap-1">
+                    <Video size={14} />
+                    جلسه آنلاین
+                  </p>
+                  <input
+                    value={meetingDraft}
+                    onChange={(e) => setMeetingDraft(e.target.value)}
+                    placeholder="لینک جلسه (Zoom, Meet, …)"
+                    className="w-full bg-gray-50 rounded-xl px-3 py-2 text-xs"
+                  />
+                  <button type="button" onClick={saveMeetingUrl} className="text-[10px] font-bold text-nexa-accent">
+                    ذخیره لینک
+                  </button>
+                </section>
+                <section className="nexa-card p-4 space-y-2">
+                  <p className="text-xs font-bold text-gray-700 flex items-center gap-1">
+                    <Paperclip size={14} />
+                    فایل‌های پروژه
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setFilePickerOpen(true)}
+                    className="text-[10px] font-bold text-nexa-accent flex items-center gap-1"
+                  >
+                    <Plus size={12} />
+                    پیوست
+                  </button>
+                  <ul className="space-y-1 max-h-32 overflow-y-auto">
+                    {(meta.files ?? []).length === 0 && (
+                      <li className="text-[10px] text-gray-400">فایلی نیست.</li>
+                    )}
+                    {(meta.files ?? []).map((f, i) => (
+                      <li key={`${f.name}-${i}`} className="text-[10px]">
+                        {f.fileRef ? (
+                          <button
+                            type="button"
+                            className="text-nexa-accent font-bold hover:underline"
+                            onClick={() => openLocalAttachment(f.fileRef!)}
+                          >
+                            {f.name}
+                          </button>
+                        ) : (
+                          f.name
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+
+              {project.boardId && activePhase && (
+                <div className="flex flex-wrap gap-2 items-center">
+                  <input
+                    value={listDraft}
+                    onChange={(e) => setListDraft(e.target.value)}
+                    placeholder="لیست جدید (ستون میز)"
+                    className="bg-gray-50 rounded-xl px-3 py-1.5 text-xs min-w-[10rem]"
+                  />
+                  <button type="button" onClick={() => void addListToPhase()} className="text-[10px] font-bold text-nexa-accent">
+                    + لیست
+                  </button>
+                </div>
+              )}
+
+              {project.boardId ? (
+                <ProjectKanban
+                  columns={visibleColumns}
+                  cardsByColumn={cardsByColumn}
+                  newCardTitle={newCardTitle}
+                  setNewCardTitle={setNewCardTitle}
+                  onAddCard={submitCard}
+                  onMoveCard={(cardId, columnId) => moveCard(cardId, columnId, 0)}
+                />
+              ) : (
+                <p className="text-sm text-gray-400 text-center py-8">
+                  برای بورد پروژه، یک میز کار به پروژه وصل کنید.
+                </p>
+              )}
+            </div>
+          )}
+
+          {workspaceTab === 'calendar' && (
+            <div className="nexa-card p-4" data-testid="project-tab-calendar">
+              {project.boardId ? (
+                <ProjectCalendarMini cards={cards} boardId={project.boardId} />
+              ) : (
+                <p className="text-sm text-gray-400 text-center py-6">میز کار متصل نیست.</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <ProjectStatsAside
+          projectName={project.name}
+          stats={boardStats}
+          meetingUrl={meta.meetingUrl}
         />
-      ) : (
-        <p className="text-sm text-gray-400 text-center py-8">برای وظایف پروژه، یک میز کار به پروژه وصل کنید.</p>
-      )}
+      </div>
 
       <AttachmentPickerModal
         open={filePickerOpen}

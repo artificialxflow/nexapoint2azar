@@ -64,7 +64,7 @@ function categoryBadgeClass(slug: string): string {
 
 type LetterCategoryRow = { id: string; slug: string; labelFa: string };
 
-type StatusFilter = 'open' | 'all' | 'closed' | 'pending_me' | 'my_paraph';
+type StatusFilter = 'open' | 'all' | 'closed' | 'pending_me' | 'my_paraph' | 'draft';
 
 const TEMPLATES = [
   { id: 't1', label: 'درخواست جلسه', body: 'با سلام،\nبدینوسیله درخواست جلسه در تاریخ ... را اعلام می‌کنم.' },
@@ -296,7 +296,9 @@ export default function LettersPanel() {
   const list = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return letters.filter((l) => {
-      if (l.box !== box) return false;
+      if (statusFilter === 'draft') {
+        if ((l.approvalState ?? 'draft') !== 'draft') return false;
+      } else if (l.box !== box) return false;
       if (statusFilter === 'open' && l.status !== 'open') return false;
       if (statusFilter === 'closed' && l.status !== 'closed') return false;
       if (
@@ -579,6 +581,7 @@ export default function LettersPanel() {
               { id: 'open' as const, label: 'باز' },
               { id: 'pending_me' as const, label: 'منتظر من' },
               { id: 'my_paraph' as const, label: 'پاراف‌های من' },
+              { id: 'draft' as const, label: 'پیش‌نویس' },
               { id: 'all' as const, label: 'همه' },
               { id: 'closed' as const, label: 'پایان‌یافته' },
             ] as const
