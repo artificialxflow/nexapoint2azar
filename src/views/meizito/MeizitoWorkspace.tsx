@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   type MeizitoTabId,
@@ -36,20 +36,16 @@ function normalizeTabQuery(tabParam: string | null): string | null {
   return tabParam;
 }
 
-/** تب میز کار وقتی `?tab=` در URL نیست — از localStorage. */
+/** تب میز کار بدون `?tab=` — همیشه تب اول (کانبان). */
 function resolveWorkspaceTab(tabParam: string | null): MeizitoTabId {
   const param = normalizeTabQuery(tabParam);
   if (isMeizitoTabId(param)) return param;
-  if (typeof window !== 'undefined') {
-    const last = window.localStorage.getItem(MEIZITO_LAST_TAB_KEY);
-    if (last === 'chat') return 'dashboard';
-    if (isMeizitoTabId(last)) return last;
-  }
   return 'boards';
 }
 
 export default function MeizitoWorkspace() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
   const sectionParam = searchParams.get('section');
@@ -72,6 +68,12 @@ export default function MeizitoWorkspace() {
   const resolvedTab = resolveWorkspaceTab(tabParam);
 
   const [tabOverride, setTabOverride] = useState<MeizitoTabId | null>(null);
+
+  useEffect(() => {
+    if (pathname === '/dashboard/tasks' && !tabParam) {
+      setTabOverride(null);
+    }
+  }, [pathname, tabParam]);
 
   const meizitoTab = useMemo((): MeizitoTabId => {
     if (tabOverride === null) return resolvedTab;
@@ -234,7 +236,7 @@ export default function MeizitoWorkspace() {
           </div>
 
           <div
-            className="flex md:hidden flex-nowrap gap-1 p-1.5 ps-2 pe-3 bg-gray-100 rounded-2xl meizito-tab-scroll items-center max-w-full scroll-smooth"
+            className="flex md:hidden flex-nowrap gap-1 p-1.5 ps-2 pe-3 bg-gray-100 rounded-2xl nexa-tab-strip items-center max-w-full scroll-smooth"
             role="tablist"
             aria-label="تب‌های میز کار"
           >

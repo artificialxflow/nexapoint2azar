@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { ClipboardList, Paperclip, Plus, X } from 'lucide-react';
 import { AttachmentPickerModal } from '@/src/components/attachments/AttachmentPickerModal';
 import { attachmentScopeForMeizitoRequests } from '@/src/lib/attachments/scopes';
@@ -85,6 +86,7 @@ export default function RequestsPanel() {
   } = useMeizito();
 
   const teamMembers = useMemo(() => listTeamDirectory('all'), [listTeamDirectory]);
+  const pathname = usePathname();
 
   const [box, setBox] = useState<BoxId>('outbox');
   const [filter, setFilter] = useState<FilterId>('open');
@@ -108,6 +110,14 @@ export default function RequestsPanel() {
     setHrFormPayload(defaultHrFormPayload(hrSubtype));
     setHrEligibility(null);
   }, [hrSubtype]);
+
+  useEffect(() => {
+    if (pathname !== '/dashboard/work-requests') return;
+    setFilter('open');
+    setBox('outbox');
+    setSelectedId(null);
+    setShowForm(false);
+  }, [pathname]);
   const [attachments, setAttachments] = useState<MeizitoLetterAttachment[]>([]);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -487,7 +497,7 @@ export default function RequestsPanel() {
         </select>
       </div>
 
-      <div className="flex flex-wrap gap-1">
+      <div className="flex gap-1 nexa-tab-strip pb-1 -mx-1 px-1">
         {(
           [
             ['open', 'باز'],
@@ -503,7 +513,7 @@ export default function RequestsPanel() {
             key={id}
             type="button"
             onClick={() => setFilter(id)}
-            className={`text-[10px] font-bold px-3 py-1.5 rounded-xl border ${
+            className={`text-[10px] font-bold px-3 py-1.5 rounded-xl border whitespace-nowrap shrink-0 ${
               filter === id ? 'bg-nexa-accent text-white' : 'bg-white border-nexa-border'
             }`}
           >

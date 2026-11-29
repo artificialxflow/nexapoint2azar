@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useBusiness } from '@/src/context/BusinessContext';
 import { useHrLiveData, type HrEmployeeRow } from '@/src/views/hr/useHrLiveData';
 import HrAdminSidebar from '@/src/views/hr/HrAdminSidebar';
@@ -57,6 +57,7 @@ export default function HR() {
   const canManage = activeBusiness?.role === 'owner' || activeBusiness?.role === 'admin';
   const liveData = useHrLiveData(activeBusinessId);
   const searchParams = useSearchParams();
+  const pathname = usePathname();
 
   const [activeTab, setActiveTab] = useState('personnel');
   const [searchQuery, setSearchQuery] = useState('');
@@ -89,10 +90,14 @@ export default function HR() {
       } else {
         setActiveTab('files');
       }
+      return;
+    }
+    if (pathname === '/dashboard/hr') {
+      setActiveTab(canManage ? 'personnel' : 'files');
     } else if (!canManage) {
       setActiveTab((prev) => (HR_STAFF_TAB_IDS.has(prev) ? prev : 'files'));
     }
-  }, [searchParams, canManage]);
+  }, [searchParams, canManage, pathname]);
 
   const loadHrOperations = useCallback(async () => {
     if (!activeBusinessId) {
@@ -488,7 +493,7 @@ export default function HR() {
         </p>
       )}
 
-      <div className="flex gap-2 p-1 bg-gray-100 rounded-2xl w-fit overflow-x-auto max-w-full no-scrollbar">
+      <div className="flex gap-2 p-1 bg-gray-100 rounded-2xl w-full max-w-full nexa-tab-strip">
         {visibleTabs.map((tab) => (
           <button
             key={tab.id}
@@ -497,7 +502,7 @@ export default function HR() {
               setActiveTab(tab.id);
               setSearchQuery('');
             }}
-            className={`px-6 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            className={`px-6 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
               activeTab === tab.id
                 ? 'bg-white text-nexa-accent shadow-sm'
                 : 'text-gray-400 hover:text-gray-600'

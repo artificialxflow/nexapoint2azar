@@ -1062,13 +1062,14 @@ export function MeizitoProvider({
           });
         });
         void apiMoveCard(activeBusinessId, cardId, toColumnId, index)
-          .then(() => {
+          .then(async () => {
             emitNexaEvent({
               type: 'meizito.card.moved',
               businessId: activeBusinessId,
               title: cardTitle ?? 'کارت',
               payload: { cardTitle, toColumnId },
             });
+            await refreshWorkspace();
             void queryClient.invalidateQueries({
               queryKey: meizitoWorkspaceQueryKey(activeBusinessId),
             });
@@ -1100,7 +1101,7 @@ export function MeizitoProvider({
         payload: { cardTitle, toColumnId },
       });
     },
-    [cards, columns, useWorkspaceApi, activeBusinessId, queryClient]
+    [cards, columns, useWorkspaceApi, activeBusinessId, queryClient, refreshWorkspace]
   );
 
   const updateCard = useCallback(

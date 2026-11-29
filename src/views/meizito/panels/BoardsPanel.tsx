@@ -429,6 +429,21 @@ export default function BoardsPanel() {
     );
   }, [boardCols, activeBoardId]);
 
+  useEffect(() => {
+    if (!detail?.id) return;
+    const fresh = cards.find((c) => c.id === detail.id);
+    if (!fresh) return;
+    const attJson = JSON.stringify(fresh.attachments ?? []);
+    const prevAttJson = JSON.stringify(detail.attachments ?? []);
+    if (attJson !== prevAttJson || fresh.columnId !== detail.columnId) {
+      setDetail((prev) =>
+        prev && prev.id === fresh.id
+          ? { ...prev, attachments: fresh.attachments, columnId: fresh.columnId }
+          : prev
+      );
+    }
+  }, [cards, detail?.id, detail?.attachments, detail?.columnId]);
+
   const pickableCalendars = useMemo(
     () => calendars.filter(isPickableBusinessCalendar),
     [calendars]
@@ -625,17 +640,15 @@ export default function BoardsPanel() {
   const addFileAttachment = (ref: AttachmentRef) => {
     if (!detail) return;
     const sizeKb = ref.size ? Math.max(1, Math.round(ref.size / 1024)) : 0;
-    updateCard(detail.id, {
-      attachments: [
-        ...detail.attachments,
-        {
-          id: newLocalId(),
-          name: ref.name,
-          size: sizeKb ? `${sizeKb} KB` : '—',
-          fileRef: ref,
-        },
-      ],
-    });
+    const nextAtt = {
+      id: newLocalId(),
+      name: ref.name,
+      size: sizeKb ? `${sizeKb} KB` : '—',
+      fileRef: ref,
+    };
+    const nextAttachments = [...detail.attachments, nextAtt];
+    setDetail({ ...detail, attachments: nextAttachments });
+    updateCard(detail.id, { attachments: nextAttachments });
   };
 
   const handleDeleteCard = (cardId: string, closeDetail?: boolean) => {
@@ -844,10 +857,21 @@ export default function BoardsPanel() {
               moveCard(cardId, col.id, index);
             }}
           >
-            <div className="flex items-center gap-1 mb-3 px-1">
+            <div
+              className="flex items-center gap-1 mb-3 px-1"
+              onDragOver={acceptKanbanCardDrop}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const cardId = readKanbanDragCardId(e, kanbanDragCardRef.current);
+                if (!cardId) return;
+                moveCard(cardId, col.id, colCardIds.length);
+              }}
+            >
               <input
                 key={`${col.id}-${col.title}`}
                 defaultValue={col.title}
+                onDragOver={acceptKanbanCardDrop}
                 onBlur={(e) => {
                   const t = e.target.value.trim();
                   if (t && t !== col.title) updateColumn(col.id, { title: t });

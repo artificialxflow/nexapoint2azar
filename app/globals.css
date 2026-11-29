@@ -69,6 +69,26 @@
     border-radius: 999px;
   }
 
+  /** نوار تب عمومی داشبورد — اسکرول افقی با نوار نازک قابل‌دیدن */
+  .nexa-tab-strip {
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    scroll-padding-inline: 12px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(43, 42, 40, 0.25) transparent;
+  }
+
+  .nexa-tab-strip::-webkit-scrollbar {
+    height: 5px;
+  }
+
+  .nexa-tab-strip::-webkit-scrollbar-thumb {
+    background: rgba(43, 42, 40, 0.22);
+    border-radius: 999px;
+  }
+
   /** ستون‌های کانبان — اسکرول افقی با نوار قابل‌دیدن */
   .meizito-kanban-scroll {
     overflow-x: auto;
