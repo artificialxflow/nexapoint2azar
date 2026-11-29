@@ -18,8 +18,6 @@ export type MeizitoProjectMeta = {
   activePhaseId?: string;
   meetingUrl?: string;
   files?: MeizitoProjectFile[];
-  /** گروه گفتگوی پروژه — بدون migration (JSON phases) */
-  chatThreadId?: string;
 };
 
 export type MeizitoProjectPhaseRow = MeizitoProjectPhase | MeizitoProjectMeta | Record<string, unknown>;

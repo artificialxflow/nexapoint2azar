@@ -6,7 +6,6 @@ import { FolderKanban, Plus, Search, X } from 'lucide-react';
 import { useMeizito } from '@/src/context/MeizitoContext';
 import { getProjectPhases } from '@/src/lib/meizito/project-phases';
 import type { MeizitoProject } from '@/src/types/meizito';
-import { computeBoardStats } from '@/src/lib/meizito/project-stats';
 import ProjectDetailPanel from './ProjectDetailPanel';
 
 function resolveMemberNames(
@@ -48,8 +47,7 @@ export default function ProjectsPanel() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const projectIdParam = searchParams.get('projectId');
-  const { projects, addProject, updateProject, boards, cards, columns, listTeamDirectory, currentUserName } =
-    useMeizito();
+  const { projects, addProject, updateProject, boards, cards, listTeamDirectory } = useMeizito();
   const teamMembers = useMemo(() => listTeamDirectory('all'), [listTeamDirectory]);
 
   const [name, setName] = useState('');
@@ -293,7 +291,6 @@ export default function ProjectsPanel() {
           const memberNames = resolveMemberNames(p, teamMembers);
           const board = boards.find((b) => b.id === p.boardId);
           const cardCount = boardCardCount(p.boardId);
-          const progress = computeBoardStats(p.boardId, cards, columns, currentUserName);
 
           return (
             <div key={p.id} className="nexa-card p-4 flex flex-col gap-3">
@@ -317,30 +314,6 @@ export default function ProjectsPanel() {
                 </div>
               </button>
               <MemberChips names={memberNames} />
-              {p.boardId && progress.total > 0 && (
-                <div className="space-y-1.5">
-                  <div>
-                    <p className="text-[9px] font-bold text-gray-500">وضعیت کل پروژه</p>
-                    <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                      <div
-                        className="h-full bg-nexa-accent"
-                        style={{ width: `${progress.percentDone}%` }}
-                      />
-                    </div>
-                    <p className="text-[9px] text-gray-400 font-fa-num mt-0.5">{progress.percentDone}%</p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-bold text-gray-500">وظایف من</p>
-                    <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                      <div
-                        className="h-full bg-emerald-500"
-                        style={{ width: `${progress.percentMine}%` }}
-                      />
-                    </div>
-                    <p className="text-[9px] text-gray-400 font-fa-num mt-0.5">{progress.percentMine}%</p>
-                  </div>
-                </div>
-              )}
               <PhaseRowReadOnly project={p} />
             </div>
           );

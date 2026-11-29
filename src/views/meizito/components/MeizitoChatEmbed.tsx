@@ -150,17 +150,10 @@ function VoiceMessagePlayer({ attachmentRef }: { attachmentRef: AttachmentRef })
 
 type Props = {
   variant?: 'full' | 'compact';
-  /** فقط یک گفتگو — بدون لیست کناری (گروه پروژه) */
-  singleThreadMode?: boolean;
-  threadIdLock?: string;
 };
 
-export default function MeizitoChatEmbed({
-  variant = 'full',
-  singleThreadMode = false,
-  threadIdLock,
-}: Props) {
-  const compact = variant === 'compact' || singleThreadMode;
+export default function MeizitoChatEmbed({ variant = 'full' }: Props) {
+  const compact = variant === 'compact';
   const {
     threads,
     messages,
@@ -234,11 +227,6 @@ export default function MeizitoChatEmbed({
       setStarredMsgIds([]);
     }
   }, [activeBusinessId]);
-
-  useEffect(() => {
-    if (!singleThreadMode || !threadIdLock) return;
-    setActiveThreadId(threadIdLock);
-  }, [singleThreadMode, threadIdLock, setActiveThreadId]);
 
   const toggleMsgStar = (messageId: string) => {
     setStarredMsgIds((prev) => {
@@ -1006,8 +994,8 @@ export default function MeizitoChatEmbed({
     <div className={compact ? 'space-y-2' : 'space-y-3'}>
       {!compact && <p className="text-xs text-gray-500">گفتگو — شخصی، گروه و کانال</p>}
       <div className={`flex flex-col lg:flex-row gap-4 ${compact ? 'min-h-[400px]' : 'min-h-[480px]'}`}>
-        {!singleThreadMode && listPanel}
-        <div className={singleThreadMode ? 'flex-1 min-w-0' : undefined}>{messagesPanel}</div>
+        {listPanel}
+        {messagesPanel}
       </div>
 
       <NewDirectChatModal
