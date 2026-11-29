@@ -205,7 +205,7 @@ export default function Workflows() {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black text-gray-900">گردشکارها (Workflows)</h1>
+          <h1 className="text-3xl font-black text-gray-900">گردشکارها</h1>
           <p className="text-gray-500 mt-1">مدیریت زنجیره عملیات و فرآیندهای چندمرحله‌ای کسب‌وکار</p>
         </div>
         <button

@@ -329,17 +329,18 @@ export default function HrOrgUnitsPanel({
       )}
 
       {canManage && (
-        <div className="flex gap-2 flex-wrap items-center">
+        <div className="space-y-2 pt-3 border-t border-gray-100 max-w-xl">
+          <p className="text-xs font-bold text-gray-700">افزودن واحد به انتهای چارت</p>
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="واحد جدید"
-            className="bg-gray-50 rounded-xl px-3 py-2 text-xs min-w-[10rem]"
+            className="w-full bg-gray-50 rounded-xl px-3 py-2 text-xs"
           />
           <select
             value={newParentId}
             onChange={(e) => setNewParentId(e.target.value)}
-            className="bg-gray-50 rounded-xl px-3 py-2 text-xs"
+            className="w-full bg-gray-50 rounded-xl px-3 py-2 text-xs"
           >
             <option value="">ریشه (بدون والد)</option>
             {units.map((u) => (
@@ -348,32 +349,32 @@ export default function HrOrgUnitsPanel({
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            onClick={() => void addUnit()}
-            className="text-xs font-bold text-nexa-accent flex items-center gap-1"
-          >
-            <Plus size={14} />
-            واحد
-          </button>
           <input
             value={newPhone}
             onChange={(e) => setNewPhone(e.target.value)}
             placeholder="تلفن واحد (اختیاری)"
-            className="bg-gray-50 rounded-xl px-3 py-2 text-xs font-fa-num min-w-[8rem]"
+            className="w-full bg-gray-50 rounded-xl px-3 py-2 text-xs font-fa-num"
           />
           <input
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
             placeholder="ایمیل (اختیاری)"
-            className="bg-gray-50 rounded-xl px-3 py-2 text-xs min-w-[8rem]"
+            className="w-full bg-gray-50 rounded-xl px-3 py-2 text-xs"
           />
           <input
             value={newLocation}
             onChange={(e) => setNewLocation(e.target.value)}
             placeholder="موقعیت / مکان (اختیاری)"
-            className="bg-gray-50 rounded-xl px-3 py-2 text-xs min-w-[8rem]"
+            className="w-full bg-gray-50 rounded-xl px-3 py-2 text-xs"
           />
+          <button
+            type="button"
+            onClick={() => void addUnit()}
+            className="text-xs font-bold text-nexa-accent flex items-center gap-1 mt-1"
+          >
+            <Plus size={14} />
+            افزودن واحد
+          </button>
         </div>
       )}
 

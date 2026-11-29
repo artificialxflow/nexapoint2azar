@@ -25,6 +25,7 @@ export default function HrAdminSidebar({
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [managerDraft, setManagerDraft] = useState<Record<string, string>>({});
+  const [managerSaved, setManagerSaved] = useState<Record<string, string>>({});
   const [adminMsg, setAdminMsg] = useState('');
   const [requestTypes, setRequestTypes] = useState<
     { id: string; slug: string; labelFa: string; enabled: boolean }[]
@@ -44,6 +45,22 @@ export default function HrAdminSidebar({
   useEffect(() => {
     void loadRequestTypes();
   }, [loadRequestTypes]);
+
+  useEffect(() => {
+    const next: Record<string, string> = {};
+    for (const emp of employees) {
+      if (!emp.fromLive) continue;
+      next[emp.id] = emp.managerId ?? '';
+    }
+    setManagerSaved(next);
+    setManagerDraft((prev) => {
+      const merged = { ...next };
+      for (const [id, v] of Object.entries(prev)) {
+        if (v !== undefined) merged[id] = v;
+      }
+      return merged;
+    });
+  }, [employees]);
 
   const toggleRequestType = async (typeId: string, enabled: boolean) => {
     setBusy(true);
@@ -113,6 +130,7 @@ export default function HrAdminSidebar({
         return;
       }
       setAdminMsg('سلسله‌مراتب به‌روز شد — بازخورد گزارش روز از مدیر جدید استفاده می‌کند.');
+      setManagerSaved((prev) => ({ ...prev, [userId]: managerUserId ?? '' }));
       onReload();
     } finally {
       setBusy(false);
@@ -181,15 +199,19 @@ export default function HrAdminSidebar({
       <div className="nexa-card p-6 border border-emerald-100">
         <h4 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
           <Users size={16} className="text-emerald-600" />
-          مدیر مستقیم (UAT گزارش)
+          مدیر مستقیم
         </h4>
         <ul className="space-y-2 max-h-48 overflow-y-auto">
-          {employees.filter((e) => e.fromLive).slice(0, 8).map((emp) => (
+          {employees.filter((e) => e.fromLive).slice(0, 8).map((emp) => {
+            const draftVal = managerDraft[emp.id] ?? emp.managerId ?? '';
+            const savedVal = managerSaved[emp.id] ?? emp.managerId ?? '';
+            const dirty = draftVal !== savedVal;
+            return (
             <li key={emp.id} className="text-[10px] space-y-1">
               <p className="font-bold text-gray-800 truncate">{emp.name}</p>
-              <div className="flex gap-1">
+              <div className="flex gap-1 items-center">
                 <select
-                  value={managerDraft[emp.id] ?? emp.managerId ?? ''}
+                  value={draftVal}
                   onChange={(e) =>
                     setManagerDraft((prev) => ({ ...prev, [emp.id]: e.target.value }))
                   }
@@ -204,17 +226,24 @@ export default function HrAdminSidebar({
                       </option>
                     ))}
                 </select>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void saveManager(emp.id)}
-                  className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold"
-                >
-                  ذخیره
-                </button>
+                {dirty ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void saveManager(emp.id)}
+                    className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold shrink-0"
+                  >
+                    ذخیره
+                  </button>
+                ) : (
+                  <span className="px-2 py-1 rounded-lg bg-gray-100 text-gray-600 font-bold shrink-0">
+                    ثبت شد
+                  </span>
+                )}
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </div>
 

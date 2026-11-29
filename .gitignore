@@ -32,6 +32,7 @@ e2e/.auth/
 
 # UAT reports, screenshots, phase notes (local only)
 /updates/
+todo-v*.md
 
 # misc
 .DS_Store

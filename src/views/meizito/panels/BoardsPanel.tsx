@@ -17,6 +17,9 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import BusinessMemberPicker from '@/src/components/BusinessMemberPicker';
+import EntityAvatar from '@/src/components/media/EntityAvatar';
+import { FRONTEND_ONLY } from '@/src/lib/frontend-config';
+import { parseApiJson } from '@/src/lib/http/parse-api-response';
 import { isPickableBusinessCalendar } from '@/src/types/meizito';
 import { AttachmentPickerModal } from '@/src/components/attachments/AttachmentPickerModal';
 import { attachmentScopeForMeizitoCard } from '@/src/lib/attachments/scopes';
@@ -341,6 +344,62 @@ export default function BoardsPanel() {
   const [checklistDraft, setChecklistDraft] = useState('');
   const [checklistAdding, setChecklistAdding] = useState(false);
   const [boardNameDraft, setBoardNameDraft] = useState('');
+  const assigneeMember = useMemo(() => {
+    if (!detail) return null;
+    const all = listTeamDirectory('all');
+    if (detail.assigneeUserId) {
+      return all.find((m) => m.id === detail.assigneeUserId) ?? null;
+    }
+  const name = detail.assignee?.trim();
+  return name ? all.find((m) => m.name === name) ?? null : null;
+  }, [detail, listTeamDirectory]);
+
+  useEffect(() => {
+    if (!detail || !activeBusinessId || FRONTEND_ONLY) return;
+    if (!detail.attachments.some((a) => !a.fileRef)) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/attachments?${new URLSearchParams({
+            businessId: activeBusinessId,
+            entityType: 'workspace_card',
+            entityId: detail.id,
+          })}`,
+          { credentials: 'include' }
+        );
+        const rows = await parseApiJson<
+          { name: string; fileKey: string; url: string; mimeType: string; size: number }[]
+        >(res);
+        if (cancelled || !rows.length) return;
+        const byName = new Map(rows.map((r) => [r.name, r]));
+        const next = detail.attachments.map((att) => {
+          if (att.fileRef) return att;
+          const row = byName.get(att.name);
+          if (!row) return att;
+          const ref: AttachmentRef = {
+            id: `srv-${row.fileKey.replace(/\//g, '-')}`,
+            name: row.name,
+            mimeType: row.mimeType,
+            size: row.size,
+            fileKey: row.fileKey,
+            url: row.url,
+            createdAt: new Date().toISOString(),
+          };
+          return { ...att, fileRef: ref };
+        });
+        if (next.some((a, i) => a.fileRef !== detail.attachments[i]?.fileRef)) {
+          updateCard(detail.id, { attachments: next });
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [detail, activeBusinessId, updateCard]);
+
   const [pendingDelete, setPendingDelete] = useState<
     | null
     | { type: 'board'; id: string; name: string }
@@ -1512,6 +1571,34 @@ export default function BoardsPanel() {
                   restrictToMemberNames={boardMemberNames.length > 0 ? boardMemberNames : undefined}
                   className="mt-1"
                 />
+                {assigneeMember && (
+                  <div className="flex items-center gap-2 mt-2">
+                    <EntityAvatar
+                      imageUrl={assigneeMember.avatarUrl}
+                      label={assigneeMember.name}
+                      className="w-10 h-10"
+                      rounded="full"
+                    />
+                    <p className="text-[10px] text-gray-600">
+                      {assigneeMember.name}
+                      {assigneeMember.avatarUrl ? (
+                        <>
+                          {' '}
+                          —{' '}
+                          <button
+                            type="button"
+                            className="text-nexa-accent font-bold hover:underline"
+                            onClick={() => window.open(assigneeMember.avatarUrl, '_blank', 'noopener')}
+                          >
+                            مشاهده / دانلود عکس
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-gray-400"> (بدون عکس پروفایل)</span>
+                      )}
+                    </p>
+                  </div>
+                )}
               </div>
               {(detail.sourceChatMessageId || detail.sourceChatThreadId) && (
                 <p className="text-[10px] font-bold text-indigo-600 bg-indigo-50 rounded-xl px-3 py-2">

@@ -461,7 +461,7 @@ export default function HR() {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black text-gray-900">منابع انسانی (HR)</h1>
+          <h1 className="text-3xl font-black text-gray-900">منابع انسانی</h1>
           <p className="text-gray-500 mt-1">مدیریت پرسنل، حضور و غیاب، حقوق و آموزش</p>
         </div>
       </div>

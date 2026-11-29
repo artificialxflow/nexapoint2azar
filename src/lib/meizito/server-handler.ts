@@ -69,6 +69,7 @@ import {
 } from '@/src/lib/meizito/approval';
 import type { MeizitoApprovalAction, MeizitoInternalRequest, MeizitoLetter } from '@/src/types/meizito';
 import { normalizeIncomingChatMessage } from '@/src/lib/meizito/chat-message-normalize';
+import { publishChatMessageCreated } from '@/src/lib/meizito/chat/chat-bus';
 import { ensureDefaultCalendarInSnapshot } from '@/src/lib/meizito/ensure-default-calendar';
 import { requireSessionUser } from '@/src/lib/auth/session';
 import { canRecordFieldVisits } from '@/src/lib/meizito/field-visit-access';
@@ -554,6 +555,18 @@ export async function handleMeizitoRequest(
     ids.add(message.id);
     snap.threads[threadIdx] = { ...thread, messageIds: [...ids] };
     await appendChatMessage(businessId, message, snap);
+    publishChatMessageCreated(businessId, {
+      id: message.id,
+      threadId: message.threadId,
+      author: message.author,
+      body: message.body,
+      createdAt: message.createdAt,
+      type: message.type,
+      attachmentNames: message.attachmentNames ?? [],
+      attachmentRefs: message.attachmentRefs,
+      voiceDurationSec: message.voiceDurationSec,
+      editedAt: message.editedAt,
+    });
     chatLog.debug('POST /chat-messages', {
       businessId,
       threadId: message.threadId,

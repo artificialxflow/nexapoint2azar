@@ -139,7 +139,7 @@ const menuGroups: MenuGroup[] = [
       },
       {
         id: 'sidebar-hr',
-        label: 'منابع انسانی (HR)',
+        label: 'منابع انسانی',
         icon: UserCircle,
         href: '/dashboard/hr',
         matchView: 'hr',

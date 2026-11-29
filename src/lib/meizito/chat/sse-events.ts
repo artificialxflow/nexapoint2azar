@@ -1,0 +1,1 @@
+export const NEXA_CHAT_SSE_EVENT = 'nexa-chat-sse';

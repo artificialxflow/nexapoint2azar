@@ -332,6 +332,10 @@ export default function RequestsPanel() {
           {summarizeHrFormPayload(r.hrSubtype, r.hrFormPayload)}
         </p>
       )}
+      <p className="text-xs text-gray-600">
+        <span className="font-bold text-gray-800">ثبت‌کننده:</span>{' '}
+        {r.authorName?.trim() || 'نامشخص'}
+      </p>
       {r.body && <p className="text-sm text-gray-700 whitespace-pre-wrap">{r.body}</p>}
       {showThread && (
         <div className="border border-nexa-border/50 rounded-xl p-3 space-y-2 bg-gray-50/80">
@@ -684,9 +688,9 @@ export default function RequestsPanel() {
                     </span>
                   )}
                 </div>
-                <p className="text-[10px] text-gray-400">
-                  {r.authorName}
-                  {formatReferredToDisplay(r.referredTo) ? ` → ${formatReferredToDisplay(r.referredTo)}` : ''}
+                <p className="text-[10px] text-gray-500">
+                  <span className="font-bold text-gray-700">ثبت‌کننده:</span> {r.authorName || '—'}
+                  {formatReferredToDisplay(r.referredTo) ? ` · ارجاع: ${formatReferredToDisplay(r.referredTo)}` : ''}
                 </p>
               </button>
             </li>

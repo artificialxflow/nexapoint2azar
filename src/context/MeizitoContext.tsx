@@ -80,6 +80,7 @@ import {
   LEGACY_DEFAULT_NOTE_BOARD_ID,
 } from '@/src/lib/meizito/workspace/default-note-board';
 import { meizitoFetch } from '@/src/lib/meizito/client';
+import { NEXA_CHAT_SSE_EVENT } from '@/src/lib/meizito/chat/sse-events';
 import {
   apiAddColumn,
   apiCreateBoard,
@@ -741,6 +742,15 @@ export function MeizitoProvider({
       setMeizitoHydration((prev) => ({ ...prev, chat: true }));
     }
   }, [activeBusinessId, applyChatSnapshot, dataSources.chat]);
+
+  useEffect(() => {
+    if (!useChatApi) return;
+    const onSse = () => {
+      void refreshChat();
+    };
+    window.addEventListener(NEXA_CHAT_SSE_EVENT, onSse);
+    return () => window.removeEventListener(NEXA_CHAT_SSE_EVENT, onSse);
+  }, [refreshChat, useChatApi]);
 
   const applyCalendarSnapshot = useCallback((snapshot: CalendarSnapshot) => {
     setCalendars(snapshot.calendars.map(normalizeCalendar));
