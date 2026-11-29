@@ -425,7 +425,7 @@ export default function BlogAdmin() {
         </div>
       </div>
 
-      <div className="flex gap-2 p-1 bg-gray-100 rounded-2xl w-fit overflow-x-auto max-w-full no-scrollbar">
+      <div className="flex gap-2 p-1 bg-gray-100 rounded-2xl w-full max-w-full nexa-tab-strip">
         {tabs.map((tab) => (
           <button
             key={tab.id}

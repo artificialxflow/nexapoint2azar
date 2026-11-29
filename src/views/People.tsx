@@ -462,7 +462,7 @@ export default function People() {
 
       {/* Sub-navigation — hidden when editing or viewing person card */}
       {viewMode !== 'form' && viewMode !== 'card' && (
-        <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl overflow-x-auto no-scrollbar">
+        <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl nexa-tab-strip">
           {PEOPLE_SUB_NAV.map((item) => (
             <button
               key={item.mode}
@@ -673,7 +673,7 @@ export default function People() {
                 </button>
               </div>
             </div>
-            <div className="flex gap-1 p-2 bg-gray-50 border-b border-nexa-border overflow-x-auto no-scrollbar">
+            <div className="flex gap-1 p-2 bg-gray-50 border-b border-nexa-border nexa-tab-strip">
               {FORM_TABS.map((tab) => (
                 <button
                   key={tab.id}

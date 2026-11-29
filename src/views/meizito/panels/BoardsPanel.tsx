@@ -20,6 +20,8 @@ import BusinessMemberPicker from '@/src/components/BusinessMemberPicker';
 import EntityAvatar from '@/src/components/media/EntityAvatar';
 import { FRONTEND_ONLY } from '@/src/lib/frontend-config';
 import { parseApiJson } from '@/src/lib/http/parse-api-response';
+import { mergeMeizitoAttachmentsWithRefs } from '@/src/lib/attachments/entity-attachment-service';
+import type { AttachmentRef } from '@/src/types/attachment';
 import { isPickableBusinessCalendar } from '@/src/types/meizito';
 import { AttachmentPickerModal } from '@/src/components/attachments/AttachmentPickerModal';
 import { attachmentScopeForMeizitoCard } from '@/src/lib/attachments/scopes';
@@ -28,7 +30,6 @@ import { useMeizito } from '@/src/context/MeizitoContext';
 import { formatDateKeyJalaliHint, toDateKey } from '@/src/lib/meizito/calendarGrid';
 import JalaliDateInput from '@/src/views/meizito/components/JalaliDateInput';
 import type { MeizitoCard, MeizitoChecklistItem, MeizitoRecurrence } from '@/src/types/meizito';
-import type { AttachmentRef } from '@/src/types/attachment';
 import { MeizitoApiError } from '@/src/lib/meizito/client';
 import ConfirmDialog from '@/src/components/admin/ConfirmDialog';
 
@@ -356,7 +357,10 @@ export default function BoardsPanel() {
 
   useEffect(() => {
     if (!detail || !activeBusinessId || FRONTEND_ONLY) return;
-    if (!detail.attachments.some((a) => !a.fileRef)) return;
+    const needsHydrate =
+      detail.attachments.length === 0 ||
+      detail.attachments.some((a) => !a.fileRef?.fileKey?.trim());
+    if (!needsHydrate) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -369,26 +373,23 @@ export default function BoardsPanel() {
           { credentials: 'include' }
         );
         const rows = await parseApiJson<
-          { name: string; fileKey: string; url: string; mimeType: string; size: number }[]
+          { id: string; name: string; fileKey: string; url: string; mimeType: string; size: number }[]
         >(res);
         if (cancelled || !rows.length) return;
-        const byName = new Map(rows.map((r) => [r.name, r]));
-        const next = detail.attachments.map((att) => {
-          if (att.fileRef) return att;
-          const row = byName.get(att.name);
-          if (!row) return att;
-          const ref: AttachmentRef = {
-            id: `srv-${row.fileKey.replace(/\//g, '-')}`,
-            name: row.name,
-            mimeType: row.mimeType,
-            size: row.size,
-            fileKey: row.fileKey,
-            url: row.url,
-            createdAt: new Date().toISOString(),
-          };
-          return { ...att, fileRef: ref };
-        });
-        if (next.some((a, i) => a.fileRef !== detail.attachments[i]?.fileRef)) {
+        const entityRefs: AttachmentRef[] = rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          mimeType: row.mimeType,
+          size: row.size,
+          fileKey: row.fileKey,
+          url: row.url,
+          createdAt: new Date().toISOString(),
+        }));
+        const next = mergeMeizitoAttachmentsWithRefs(detail.attachments, entityRefs);
+        const changed =
+          JSON.stringify(next) !== JSON.stringify(detail.attachments);
+        if (changed) {
+          setDetail((prev) => (prev ? { ...prev, attachments: next } : prev));
           updateCard(detail.id, { attachments: next });
         }
       } catch {

@@ -310,7 +310,7 @@ export default function ReportsPanel({ section: sectionProp = 'daily', onSection
         </div>
       </div>
 
-      <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl w-fit overflow-x-auto no-scrollbar">
+      <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl w-full max-w-full nexa-tab-strip">
         {(
           [
             { id: 'daily' as const, label: 'گزارش روز', icon: FileText },

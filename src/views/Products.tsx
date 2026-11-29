@@ -304,7 +304,7 @@ export default function Products() {
 
       {/* Sub-navigation */}
       {viewMode !== 'form' && viewMode !== 'card' && (
-        <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl overflow-x-auto no-scrollbar">
+        <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl nexa-tab-strip">
           {navItems.map((item) => (
             <button
               key={item.mode}
@@ -938,7 +938,7 @@ function ProductFormView({
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 p-2 bg-gray-50 border-b border-nexa-border overflow-x-auto no-scrollbar">
+      <div className="flex gap-1 p-2 bg-gray-50 border-b border-nexa-border nexa-tab-strip">
         {FORM_TABS.map((tab) => (
           <button
             key={tab.id}
@@ -1591,7 +1591,7 @@ function ProductLedgerCard({
       </div>
 
       {/* Ledger tabs */}
-      <div className="flex gap-1 p-2 bg-gray-50 border-b border-nexa-border overflow-x-auto no-scrollbar">
+      <div className="flex gap-1 p-2 bg-gray-50 border-b border-nexa-border nexa-tab-strip">
         {LEDGER_TABS.map((tab) => (
           <button
             key={tab.id}

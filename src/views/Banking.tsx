@@ -434,7 +434,7 @@ export default function Banking() {
         </div>
       ) : null}
 
-      <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl overflow-x-auto no-scrollbar">
+      <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl nexa-tab-strip">
         {TABS.map((item) => (
           <button
             key={item.id}

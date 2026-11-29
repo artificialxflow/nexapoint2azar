@@ -228,7 +228,7 @@ export default function MeizitoWorkspace() {
       {showMeizitoWorkspaceTabBar(meizitoTab) && (
         <>
           <div
-            className="hidden md:flex flex-nowrap gap-1 p-1.5 ps-2 pe-3 bg-gray-100 rounded-2xl meizito-tab-scroll overflow-x-auto items-center max-w-full"
+            className="hidden md:flex flex-nowrap gap-1 p-1.5 ps-2 pe-3 bg-gray-100 rounded-2xl nexa-tab-strip items-center max-w-full w-full"
             role="tablist"
             aria-label="تب‌های میز کار"
           >

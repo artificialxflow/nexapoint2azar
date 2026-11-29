@@ -106,7 +106,7 @@ function SettingsInner({ initialSection }: { initialSection?: SettingsSectionId 
         </div>
       </div>
 
-      <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl overflow-x-auto no-scrollbar">
+      <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl nexa-tab-strip">
         {SECTIONS.map((item) => (
           <button
             key={item.id}

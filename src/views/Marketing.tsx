@@ -700,7 +700,7 @@ export default function Marketing() {
         <div className="p-3 rounded-xl bg-rose-50 border border-rose-100 text-rose-700 text-xs">{errorMsg}</div>
       ) : null}
 
-      <div className="flex gap-2 p-1 bg-gray-100 rounded-2xl w-fit overflow-x-auto max-w-full no-scrollbar">
+      <div className="flex gap-2 p-1 bg-gray-100 rounded-2xl w-full max-w-full nexa-tab-strip">
         {tabs.map((tab) => (
           <button
             key={tab.id}

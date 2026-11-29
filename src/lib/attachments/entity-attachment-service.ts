@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/src/lib/db/prisma';
 import type { AttachmentRef } from '@/src/types/attachment';
+import { extractAttachmentRefsFromPayload } from '@/src/lib/attachments/extract-attachment-refs';
+import type { MeizitoAttachment } from '@/src/types/meizito';
 
 export type EntityAttachmentHost =
   | 'chat_message'
@@ -9,8 +11,41 @@ export type EntityAttachmentHost =
   | 'internal_letter'
   | 'internal_work_request';
 
-function asAttachmentRefs(value: unknown): AttachmentRef[] {
-  return Array.isArray(value) ? (value as AttachmentRef[]) : [];
+/** پیوست‌های کارت/یادداشت را با refهای DB ادغام می‌کند (برای assignee و legacy JSON). */
+export function mergeMeizitoAttachmentsWithRefs(
+  jsonAttachments: MeizitoAttachment[] | undefined,
+  entityRefs: AttachmentRef[]
+): MeizitoAttachment[] {
+  const base = jsonAttachments ?? [];
+  if (entityRefs.length === 0) return base;
+
+  const byName = new Map(entityRefs.map((r) => [r.name, r]));
+  const usedKeys = new Set<string>();
+
+  const merged = base.map((att) => {
+    if (att.fileRef?.fileKey?.trim()) {
+      usedKeys.add(att.fileRef.fileKey);
+      return att;
+    }
+    const ref = byName.get(att.name) ?? entityRefs.find((r) => !usedKeys.has(r.fileKey!));
+    if (!ref) return att;
+    usedKeys.add(ref.fileKey!);
+    return { ...att, fileRef: ref };
+  });
+
+  for (const ref of entityRefs) {
+    if (usedKeys.has(ref.fileKey!)) continue;
+    const sizeKb = ref.size ? Math.max(1, Math.round(ref.size / 1024)) : 0;
+    merged.push({
+      id: ref.id,
+      name: ref.name,
+      size: sizeKb ? `${sizeKb} KB` : '—',
+      fileRef: ref,
+    });
+    usedKeys.add(ref.fileKey!);
+  }
+
+  return merged;
 }
 
 function refFromAttachment(row: {
@@ -66,6 +101,25 @@ export async function loadEntityAttachmentRefsMap(
     arr.push(refFromAttachment(l.attachment));
     map.set(l.entityId, arr);
   }
+
+  const direct = await prisma.attachment.findMany({
+    where: {
+      businessId,
+      entityType,
+      entityId: { in: entityIds },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  for (const row of direct) {
+    if (!row.entityId) continue;
+    const ref = refFromAttachment(row);
+    const arr = map.get(row.entityId) ?? [];
+    if (!arr.some((r) => r.fileKey === ref.fileKey)) {
+      arr.push(ref);
+      map.set(row.entityId, arr);
+    }
+  }
+
   return map;
 }
 
@@ -86,7 +140,7 @@ export async function syncEntityAttachmentRefs(
   entityId: string,
   refs: unknown
 ): Promise<void> {
-  const parsed = asAttachmentRefs(refs).filter((r) => r.fileKey?.trim());
+  const parsed = extractAttachmentRefsFromPayload(refs).filter((r) => r.fileKey?.trim());
   await tx.entityAttachment.deleteMany({ where: { businessId, entityType, entityId } });
   for (let i = 0; i < parsed.length; i++) {
     const ref = parsed[i]!;

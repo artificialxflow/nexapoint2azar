@@ -668,7 +668,7 @@ export default function MeizitoChatEmbed({ variant = 'full' }: Props) {
       }`}
     >
       <div className="p-4 border-b border-nexa-border">
-        <div className="flex gap-1 mb-3 overflow-x-auto no-scrollbar">
+        <div className="flex gap-1 mb-3 nexa-tab-strip">
           {MEIZITO_CHAT_LIST_TABS.map((tab) => (
             <button
               key={tab.id}

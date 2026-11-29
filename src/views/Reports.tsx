@@ -439,7 +439,7 @@ export default function Reports() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 min-w-0 max-w-full">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black text-gray-900">گزارشات و تحلیل‌ها</h1>
@@ -474,13 +474,13 @@ export default function Reports() {
         </div>
       )}
 
-      <div className="flex gap-2 p-1 bg-gray-100 rounded-2xl w-fit overflow-x-auto max-w-full no-scrollbar">
+      <div className="flex gap-2 p-1 bg-gray-100 rounded-2xl w-full max-w-full nexa-tab-strip">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`px-6 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+            className={`px-6 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
               activeTab === tab.id
                 ? 'bg-white text-nexa-accent shadow-sm'
                 : 'text-gray-400 hover:text-gray-600'

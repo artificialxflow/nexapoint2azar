@@ -33,7 +33,7 @@ export default function AccessControlSection() {
         یکپارچه‌سازی)
       </p>
 
-      <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl overflow-x-auto no-scrollbar">
+      <div className="flex gap-1 p-1 bg-gray-100 rounded-2xl nexa-tab-strip">
         {(
           [
             { id: 'management' as const, label: 'کاربران و نقش‌ها', icon: UserCog },

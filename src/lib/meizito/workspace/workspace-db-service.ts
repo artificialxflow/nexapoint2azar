@@ -11,7 +11,11 @@ import {
   mergeFieldVisitFromDbRow,
 } from '@/src/lib/meizito/field-visit-referrer';
 import { normalizeFieldVisit } from '@/src/lib/meizito/visitHelpers';
-import { syncEntityAttachmentRefs } from '@/src/lib/attachments/entity-attachment-service';
+import {
+  loadEntityAttachmentRefsMap,
+  mergeMeizitoAttachmentsWithRefs,
+  syncEntityAttachmentRefs,
+} from '@/src/lib/attachments/entity-attachment-service';
 import { dueOnFromTaskCalendarStrings } from '@/src/lib/dates/business-date';
 import type {
   MeizitoBoard,
@@ -97,8 +101,16 @@ export async function loadWorkspaceSnapshotFromDb(businessId: string): Promise<W
     })
   );
 
-  const meizitoCards: MeizitoCard[] = cards.map((c) =>
-    normalizeWorkspaceCard({
+  const cardAttachMap = await loadEntityAttachmentRefsMap(
+    businessId,
+    'workspace_card',
+    cards.map((c) => c.id)
+  );
+
+  const meizitoCards: MeizitoCard[] = cards.map((c) => {
+    const jsonAttachments = c.attachments as MeizitoCard['attachments'];
+    const entityRefs = cardAttachMap.get(c.id) ?? [];
+    return normalizeWorkspaceCard({
       id: c.id,
       boardId: c.boardId,
       columnId: c.columnId,
@@ -108,7 +120,7 @@ export async function loadWorkspaceSnapshotFromDb(businessId: string): Promise<W
       category: c.category,
       assignee: c.assignee,
       checklist: c.checklist as MeizitoCard['checklist'],
-      attachments: c.attachments as MeizitoCard['attachments'],
+      attachments: mergeMeizitoAttachmentsWithRefs(jsonAttachments, entityRefs),
       dueDate: c.dueDate,
       dueTime: c.dueTime,
       recurrence: c.recurrence as MeizitoRecurrence,
@@ -121,8 +133,8 @@ export async function loadWorkspaceSnapshotFromDb(businessId: string): Promise<W
       endDueDate: c.endDueDate ?? '',
       sourceChatMessageId: c.sourceChatMessageId ?? undefined,
       sourceChatThreadId: c.sourceChatThreadId ?? undefined,
-    })
-  );
+    });
+  });
 
   const meizitoNoteBoards: MeizitoNoteBoard[] = noteBoards.map((b) => ({
     id: b.id,
