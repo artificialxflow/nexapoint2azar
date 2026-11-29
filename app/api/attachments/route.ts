@@ -10,7 +10,10 @@ import {
   assertValidProfileImage,
   type ImageUploadPurpose,
 } from '@/src/lib/media/validate-upload-image';
-import { isEntityAttachmentHost } from '@/src/lib/attachments/entity-attachment-service';
+import {
+  isEntityAttachmentHost,
+  loadEntityAttachmentRefs,
+} from '@/src/lib/attachments/entity-attachment-service';
 
 export async function GET(req: NextRequest) {
   try {
@@ -26,6 +29,27 @@ export async function GET(req: NextRequest) {
       if (!member && user.systemRole.level < 100) {
         return jsonError('FORBIDDEN', 'دسترسی مجاز نیست.', 403);
       }
+    }
+
+    if (
+      businessId &&
+      entityType &&
+      entityId &&
+      isEntityAttachmentHost(entityType)
+    ) {
+      const refs = await loadEntityAttachmentRefs(businessId, entityType, entityId);
+      return jsonOk(
+        refs.map((r) => ({
+          id: r.id,
+          fileKey: r.fileKey,
+          url: r.url,
+          name: r.name,
+          mimeType: r.mimeType,
+          size: r.size,
+          isPublic: Boolean(r.url?.includes('/api/storage/public/')),
+          createdAt: r.createdAt ?? new Date().toISOString(),
+        }))
+      );
     }
 
     const rows = await prisma.attachment.findMany({

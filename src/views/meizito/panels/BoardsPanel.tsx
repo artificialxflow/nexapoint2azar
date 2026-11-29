@@ -29,7 +29,12 @@ import { openLocalAttachment, uploadAttachment } from '@/src/lib/attachments/cli
 import { useMeizito } from '@/src/context/MeizitoContext';
 import { formatDateKeyJalaliHint, toDateKey } from '@/src/lib/meizito/calendarGrid';
 import JalaliDateInput from '@/src/views/meizito/components/JalaliDateInput';
-import type { MeizitoCard, MeizitoChecklistItem, MeizitoRecurrence } from '@/src/types/meizito';
+import type {
+  MeizitoAttachment,
+  MeizitoCard,
+  MeizitoChecklistItem,
+  MeizitoRecurrence,
+} from '@/src/types/meizito';
 import { MeizitoApiError } from '@/src/lib/meizito/client';
 import ConfirmDialog from '@/src/components/admin/ConfirmDialog';
 
@@ -355,43 +360,61 @@ export default function BoardsPanel() {
   return name ? all.find((m) => m.name === name) ?? null : null;
   }, [detail, listTeamDirectory]);
 
+  const fetchWorkspaceCardAttachmentRefs = async (cardId: string): Promise<AttachmentRef[]> => {
+    if (!activeBusinessId || FRONTEND_ONLY) return [];
+    const res = await fetch(
+      `/api/attachments?${new URLSearchParams({
+        businessId: activeBusinessId,
+        entityType: 'workspace_card',
+        entityId: cardId,
+      })}`,
+      { credentials: 'include' }
+    );
+    const rows = await parseApiJson<
+      {
+        id: string;
+        name: string;
+        fileKey: string;
+        url: string;
+        mimeType: string;
+        size: number;
+        createdAt?: string;
+      }[]
+    >(res);
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      mimeType: row.mimeType,
+      size: row.size,
+      fileKey: row.fileKey,
+      url: row.url,
+      createdAt: row.createdAt ?? new Date().toISOString(),
+    }));
+  };
+
+  const detailAttachmentRefKey = useMemo(
+    () =>
+      detail?.attachments.map((a) => `${a.id}:${a.fileRef?.fileKey?.trim() ?? ''}`).join('|') ?? '',
+    [detail?.attachments]
+  );
+
   useEffect(() => {
-    if (!detail || !activeBusinessId || FRONTEND_ONLY) return;
-    const needsHydrate =
-      detail.attachments.length === 0 ||
-      detail.attachments.some((a) => !a.fileRef?.fileKey?.trim());
-    if (!needsHydrate) return;
+    if (!detail?.id || !activeBusinessId || FRONTEND_ONLY) return;
+    const needsHydrate = detail.attachments.some((a) => !a.fileRef?.fileKey?.trim());
+    if (!needsHydrate && detail.attachments.length > 0) return;
+    const cardId = detail.id;
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch(
-          `/api/attachments?${new URLSearchParams({
-            businessId: activeBusinessId,
-            entityType: 'workspace_card',
-            entityId: detail.id,
-          })}`,
-          { credentials: 'include' }
-        );
-        const rows = await parseApiJson<
-          { id: string; name: string; fileKey: string; url: string; mimeType: string; size: number }[]
-        >(res);
-        if (cancelled || !rows.length) return;
-        const entityRefs: AttachmentRef[] = rows.map((row) => ({
-          id: row.id,
-          name: row.name,
-          mimeType: row.mimeType,
-          size: row.size,
-          fileKey: row.fileKey,
-          url: row.url,
-          createdAt: new Date().toISOString(),
-        }));
-        const next = mergeMeizitoAttachmentsWithRefs(detail.attachments, entityRefs);
-        const changed =
-          JSON.stringify(next) !== JSON.stringify(detail.attachments);
-        if (changed) {
-          setDetail((prev) => (prev ? { ...prev, attachments: next } : prev));
-          updateCard(detail.id, { attachments: next });
-        }
+        const entityRefs = await fetchWorkspaceCardAttachmentRefs(cardId);
+        if (cancelled || !entityRefs.length) return;
+        setDetail((prev) => {
+          if (!prev || prev.id !== cardId) return prev;
+          const next = mergeMeizitoAttachmentsWithRefs(prev.attachments, entityRefs);
+          if (JSON.stringify(next) === JSON.stringify(prev.attachments)) return prev;
+          updateCard(cardId, { attachments: next });
+          return { ...prev, attachments: next };
+        });
       } catch {
         /* ignore */
       }
@@ -399,7 +422,7 @@ export default function BoardsPanel() {
     return () => {
       cancelled = true;
     };
-  }, [detail, activeBusinessId, updateCard]);
+  }, [detail?.id, detailAttachmentRefKey, activeBusinessId, updateCard]);
 
   const [pendingDelete, setPendingDelete] = useState<
     | null
@@ -482,7 +505,15 @@ export default function BoardsPanel() {
   useEffect(() => {
     if (!detail) return;
     const fresh = cards.find((c) => c.id === detail.id);
-    if (fresh) setDetail(fresh);
+    if (!fresh) return;
+    const refsFromDetail = detail.attachments
+      .map((a) => a.fileRef)
+      .filter((r): r is AttachmentRef => Boolean(r?.fileKey?.trim()));
+    const mergedAttachments = mergeMeizitoAttachmentsWithRefs(fresh.attachments, refsFromDetail);
+    const nextDetail = { ...fresh, attachments: mergedAttachments };
+    if (JSON.stringify(nextDetail) !== JSON.stringify(detail)) {
+      setDetail(nextDetail);
+    }
   }, [cards, detail?.id]);
 
   useEffect(() => {
@@ -636,6 +667,47 @@ export default function BoardsPanel() {
       ? detail.labelIds.filter((id) => id !== labelId)
       : [...detail.labelIds, labelId];
     updateCard(detail.id, { labelIds });
+  };
+
+  const recoverAttachment = async (att: MeizitoAttachment) => {
+    if (!detail || !activeBusinessId) return;
+    if (att.fileRef?.url || att.fileRef?.fileKey) {
+      const ref = att.fileRef.url
+        ? att.fileRef
+        : {
+            ...att.fileRef,
+            url:
+              att.fileRef.url ??
+              `/api/attachments/${att.fileRef.fileKey!.split('/').map(encodeURIComponent).join('/')}`,
+          };
+      await openLocalAttachment(ref);
+      return;
+    }
+    try {
+      const entityRefs = await fetchWorkspaceCardAttachmentRefs(detail.id);
+      const match =
+        entityRefs.find((r) => r.name === att.name) ??
+        (entityRefs.length === 1 ? entityRefs[0] : undefined);
+      if (!match) {
+        window.alert('فایل روی سرور یافت نشد. لطفاً دوباره «افزودن فایل» را بزنید.');
+        return;
+      }
+      const sizeKb = match.size ? Math.max(1, Math.round(match.size / 1024)) : 0;
+      const next = detail.attachments.map((a) =>
+        a.id === att.id
+          ? {
+              ...a,
+              fileRef: match,
+              size: sizeKb ? `${sizeKb} KB` : a.size,
+            }
+          : a
+      );
+      setDetail({ ...detail, attachments: next });
+      updateCard(detail.id, { attachments: next });
+      await openLocalAttachment(match);
+    } catch {
+      window.alert('بازیابی پیوست ناموفق بود.');
+    }
   };
 
   const addFileAttachment = (ref: AttachmentRef) => {
@@ -1763,7 +1835,22 @@ export default function BoardsPanel() {
                             </button>
                           </>
                         ) : (
-                          <span>{att.name}</span>
+                          <>
+                            <button
+                              type="button"
+                              className="text-nexa-accent font-bold hover:underline"
+                              onClick={() => void recoverAttachment(att)}
+                            >
+                              {att.name}
+                            </button>
+                            <button
+                              type="button"
+                              className="text-[10px] font-bold text-gray-500 hover:text-nexa-accent"
+                              onClick={() => void recoverAttachment(att)}
+                            >
+                              بازیابی / دانلود
+                            </button>
+                          </>
                         )}
                         <span className="text-gray-400 font-fa-num">({att.size})</span>
                         </div>
